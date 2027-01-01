@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tính tiền cho quán nhỏ, bản dùng thử</title>
+<meta name="description" content="Bản dùng thử: gọi món theo bàn, in phiếu tính tiền, ghi tiền chi, kết ca và xem doanh thu theo ngày.">
+<link rel="canonical" href="https://lvntruong.github.io/mau-viec/tinh-tien.html">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#221c17;background:#f6f3ee}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #cfc6ba;background:#fff;border-radius:6px;padding:9px 14px;min-height:42px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e0a458;outline-offset:1px}
+.main{background:#8c2f1b;border-color:#8c2f1b;color:#fff;font-weight:600}.main:disabled{opacity:.45;cursor:default}
+header{background:#fff;border-bottom:1px solid #e2dbd0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header strong{font-size:18px}nav{display:flex;flex-wrap:wrap;gap:4px}nav button{border-color:transparent}nav button[aria-current=page]{background:#f3e4dc;font-weight:600}
+#ca{margin-left:auto;font-size:14px;color:#62574b}main{max-width:1120px;margin:auto;padding:16px}
+h1{font-size:22px;margin:0 0 10px}h2{font-size:17px;margin:18px 0 8px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:grid;gap:4px;font-size:14px}input,select{border:1px solid #cfc6ba;border-radius:6px;padding:8px 10px;min-height:42px;background:#fff;max-width:100%}
+.ban{display:grid;grid-template-columns:1fr 350px;gap:18px}.o{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.o button{text-align:left;padding:12px;min-height:72px}.o small{display:block;color:#62574b}
+.tb button[aria-pressed=true]{background:#8c2f1b;color:#fff;border-color:#8c2f1b}.tb .co{border-color:#8c2f1b;border-width:2px}
+.bill{background:#fff;border:1px solid #e2dbd0;border-radius:8px;padding:14px;align-self:start}
+.li{display:grid;grid-template-columns:1fr auto 84px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #efe9e0}.li span:last-child{text-align:right}
+.q{display:flex;align-items:center;gap:8px}.q button{padding:0;width:36px;min-height:36px}.sum{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:12px 0}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}th,td{padding:8px 10px;border:1px solid #e2dbd0;text-align:left;white-space:nowrap}th{background:#f3eee6}.n{text-align:right}
+.note{color:#62574b;font-size:14px}.msg{min-height:22px;color:#8c2f1b;font-weight:600}footer{max-width:1120px;margin:20px auto;padding:0 16px 30px;font-size:14px;color:#62574b}a{color:#8c2f1b}
+#phieu{display:none}
+@media(max-width:800px){.ban{grid-template-columns:1fr}#ca{margin-left:0}}
+@media print{@page{size:80mm auto;margin:4mm}body{background:#fff}header,main,footer{display:none}#phieu{display:block;font-size:13px;width:72mm}#phieu table{background:none}#phieu td{border:0;padding:2px 0;white-space:normal}#phieu h2{margin:0;text-align:center}#phieu p{margin:4px 0;text-align:center}#phieu .t td{border-top:1px solid #000;font-weight:700;font-size:15px}}
+</style></head><body>
+<header><strong>Quán mẫu</strong><nav id="nav"></nav><span id="ca"></span></header>
+<main><p class="msg" id="msg" role="status"></p><div id="v"></div></main>
+<footer>Bản dùng thử của Troy Le, làm với sự hỗ trợ của AI. Dữ liệu chỉ nằm trong trình duyệt này, trên máy này; xóa dữ liệu trình duyệt là mất. Phiếu in ra không phải hóa đơn thuế. <button id="reset" type="button">Xóa hết, làm lại từ đầu</button><br>Cần nhiều máy dùng chung, phân quyền nhân viên hoặc thêm chức năng? Viết cho mình: <a href="mailto:letruong.troy@gmail.com">letruong.troy@gmail.com</a>. Bạn xem bản nháp trước, ưng mới chốt giá.</footer>
+<section id="phieu"></section>
+<script>
+'use strict';
+const KEY='quan-mau-1',$=i=>document.getElementById(i);
+const fresh=()=>({mon:[['Phở bò',55000],['Bún chả',50000],['Cơm gà',45000],['Gỏi cuốn',35000],['Trà đá',5000],['Cà phê sữa',25000]].map(([t,g],i)=>({id:i+1,t,g})),don:{},bill:[],chi:[],ca:null,caCu:[],so:1});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch{S=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{say('Máy không cho lưu dữ liệu. Hãy tắt chế độ ẩn danh.')}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),vnd=n=>Number(n).toLocaleString('vi-VN')+' đ';
+const num=s=>{const t=String(s).replace(/[.,\s]/g,'');return /^\d{1,12}$/.test(t)?+t:NaN};
+const p2=n=>String(n).padStart(2,'0'),day=t=>{const d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())},dm=s=>s.split('-').reverse().join('/'),gio=t=>{const d=new Date(t);return p2(d.getHours())+':'+p2(d.getMinutes())};
+const say=t=>{$('msg').textContent=t||''};
+const BAN=['Bàn 1','Bàn 2','Bàn 3','Bàn 4','Bàn 5','Bàn 6','Mang về'];let ban=BAN[0],tab='ban',thang=day(Date.now()).slice(0,7),cuoi=null;
+const TAB={ban:'Bán hàng',chi:'Tiền chi',ca:'Ca làm',bao:'Báo cáo',mon:'Thực đơn'};
+const dong=b=>Object.entries(S.don[b]||{}).map(([id,d])=>({id:+id,...d}));
+const tong=l=>l.reduce((s,x)=>s+x.g*x.q,0);
+const caNay=()=>{const c=S.ca,b=S.bill.filter(x=>x.ca===c.id),e=S.chi.filter(x=>x.ca===c.id),tm=b.filter(x=>x.cach==='Tiền mặt').reduce((s,x)=>s+x.tong,0),ck=b.reduce((s,x)=>s+x.tong,0)-tm,chi=e.reduce((s,x)=>s+x.tien,0);return{tm,ck,chi,phai:c.dau+tm-chi,so:b.length}};
+const V={
+ban(){const l=dong(ban),can=!!S.ca;return `<h1>Bán hàng</h1>${can?'':'<p class="note">Bạn cần <button data-a="tab" data-v="ca">mở ca</button> trước khi bán.</p>'}<div class="ban"><div><div class="row tb">${BAN.map(b=>`<button data-a="ban" data-v="${b}" aria-pressed="${b===ban}" class="${dong(b).length?'co':''}">${b}</button>`).join('')}</div><h2>Chọn món cho ${ban}</h2><div class="o">${S.mon.map(m=>`<button data-a="them" data-v="${m.id}" ${can?'':'disabled'}>${esc(m.t)}<small>${vnd(m.g)}</small></button>`).join('')||'<p>Chưa có món. Thêm ở mục Thực đơn.</p>'}</div></div>
+<div class="bill"><h2 style="margin-top:0">${ban}</h2>${l.map(x=>`<div class="li"><span>${esc(x.t)}</span><span class="q"><button data-a="bot" data-v="${x.id}" aria-label="Bớt ${esc(x.t)}">−</button>${x.q}<button data-a="them" data-v="${x.id}" aria-label="Thêm ${esc(x.t)}">+</button></span><span>${vnd(x.g*x.q)}</span></div>`).join('')||'<p class="note">Chưa có món.</p>'}<div class="sum"><span>Tổng</span><span>${vnd(tong(l))}</span></div><div class="row"><button class="main" data-a="thu" data-v="Tiền mặt" ${l.length&&can?'':'disabled'}>Thu tiền mặt</button><button class="main" data-a="thu" data-v="Chuyển khoản" ${l.length&&can?'':'disabled'}>Chuyển khoản</button></div>${cuoi?`<p><button data-a="in">In phiếu số ${cuoi.so}</button></p>`:''}</div></div>`},
+chi(){const l=S.ca?S.chi.filter(x=>x.ca===S.ca.id):[];return `<h1>Tiền chi trong ca</h1>${S.ca?`<form data-f="chi" class="row"><label>Chi việc gì<input name="t" required maxlength="60" placeholder="Mua rau"></label><label>Số tiền mặt<input name="n" required inputmode="numeric" placeholder="120.000"></label><button class="main">Ghi khoản chi</button></form><h2>Đã chi</h2><div class="w"><table><tr><th>Giờ</th><th>Nội dung</th><th class="n">Số tiền</th></tr>${l.map(x=>`<tr><td>${gio(x.luc)}</td><td>${esc(x.t)}</td><td class="n">${vnd(x.tien)}</td></tr>`).join('')||'<tr><td colspan="3">Chưa có khoản chi.</td></tr>'}</table></div>`:'<p>Bạn cần <button data-a="tab" data-v="ca">mở ca</button> trước khi ghi khoản chi.</p>'}`},
+ca(){if(!S.ca)return `<h1>Mở ca</h1><form data-f="mo" class="row"><label>Người trực<input name="t" required maxlength="40"></label><label>Tiền mặt đầu ca<input name="n" required inputmode="numeric" placeholder="500.000"></label><button class="main">Mở ca</button></form>${lich()}`;const c=caNay();return `<h1>Ca của ${esc(S.ca.t)}</h1><div class="w"><table><tr><td>Mở ca lúc</td><td class="n">${gio(S.ca.luc)} ${dm(day(S.ca.luc))}</td></tr><tr><td>Tiền đầu ca</td><td class="n">${vnd(S.ca.dau)}</td></tr><tr><td>Thu tiền mặt</td><td class="n">${vnd(c.tm)}</td></tr><tr><td>Chi tiền mặt</td><td class="n">${vnd(c.chi)}</td></tr><tr><th>Tiền mặt phải có</th><th class="n">${vnd(c.phai)}</th></tr><tr><td>Thu chuyển khoản</td><td class="n">${vnd(c.ck)}</td></tr></table></div><h2>Kết ca</h2><form data-f="ket" class="row"><label>Tiền mặt đếm được<input name="n" required inputmode="numeric"></label><button class="main">Kết ca</button></form>${lich()}`},
+bao(){const d={};for(const b of S.bill){const k=day(b.luc);if(k.startsWith(thang)){(d[k]??={so:0,thu:0,chi:0}).so++;d[k].thu+=b.tong}}for(const e of S.chi){const k=day(e.luc);if(k.startsWith(thang))(d[k]??={so:0,thu:0,chi:0}).chi+=e.tien}const r=Object.entries(d).sort().reverse(),T=r.reduce((a,[,x])=>({so:a.so+x.so,thu:a.thu+x.thu,chi:a.chi+x.chi}),{so:0,thu:0,chi:0});return `<h1>Doanh thu theo ngày</h1><div class="row"><label>Tháng<input type="month" id="thang" value="${thang}"></label><button data-a="csv" ${r.length?'':'disabled'}>Tải file cho Excel</button></div><h2>Tháng ${thang.split('-').reverse().join('/')}</h2><div class="w"><table><tr><th>Ngày</th><th class="n">Số phiếu</th><th class="n">Doanh thu</th><th class="n">Tiền chi</th><th class="n">Thu trừ chi</th></tr>${r.map(([k,x])=>`<tr><td>${dm(k)}</td><td class="n">${x.so}</td><td class="n">${vnd(x.thu)}</td><td class="n">${vnd(x.chi)}</td><td class="n">${vnd(x.thu-x.chi)}</td></tr>`).join('')||'<tr><td colspan="5">Tháng này chưa có số liệu.</td></tr>'}<tr><th>Cả tháng</th><th class="n">${T.so}</th><th class="n">${vnd(T.thu)}</th><th class="n">${vnd(T.chi)}</th><th class="n">${vnd(T.thu-T.chi)}</th></tr></table></div>`},
+mon(){return `<h1>Thực đơn</h1><form data-f="mon" class="row"><label>Tên món<input name="t" required maxlength="40"></label><label>Giá<input name="n" required inputmode="numeric" placeholder="45.000"></label><button class="main">Thêm món</button></form><h2>Đang bán</h2><div class="w"><table><tr><th>Món</th><th class="n">Giá</th><th></th></tr>${S.mon.map(m=>`<tr><td>${esc(m.t)}</td><td class="n">${vnd(m.g)}</td><td><button data-a="xoa" data-v="${m.id}">Ngừng bán</button></td></tr>`).join('')}</table></div>`}};
+function lich(){const l=S.caCu.slice(-10).reverse();return l.length?`<h2>Các ca trước</h2><div class="w"><table><tr><th>Ngày</th><th>Người trực</th><th class="n">Phải có</th><th class="n">Đếm được</th><th class="n">Lệch</th></tr>${l.map(c=>`<tr><td>${dm(day(c.luc))} ${gio(c.luc)}–${gio(c.xong)}</td><td>${esc(c.t)}</td><td class="n">${vnd(c.phai)}</td><td class="n">${vnd(c.dem)}</td><td class="n">${vnd(c.dem-c.phai)}</td></tr>`).join('')}</table></div>`:''}
+function ve(){$('nav').innerHTML=Object.entries(TAB).map(([k,t])=>`<button data-a="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${t}</button>`).join('');$('ca').textContent=S.ca?'Đang mở ca: '+S.ca.t:'Chưa mở ca';$('v').innerHTML=V[tab]()}
+function phieu(b){$('phieu').innerHTML=`<h2>Quán mẫu</h2><p>Phiếu tính tiền số ${b.so}<br>${esc(b.ban)}, ${gio(b.luc)} ${dm(day(b.luc))}</p><table>${b.mon.map(x=>`<tr><td>${esc(x.t)} x${x.q}</td><td class="n">${vnd(x.g*x.q)}</td></tr>`).join('')}<tr class="t"><td>Tổng</td><td class="n">${vnd(b.tong)}</td></tr></table><p>${b.cach}. Cảm ơn quý khách!</p>`}
+const A={tab(v){tab=v},ban(v){ban=v;cuoi=null},
+them(v){if(!S.ca)return;const d=S.don[ban]??={};if(d[v])d[v].q++;else{const m=S.mon.find(x=>x.id==v);if(m)d[v]={t:m.t,g:m.g,q:1}}cuoi=null},
+bot(v){const d=S.don[ban];if(d?.[v]&&--d[v].q<1)delete d[v]},
+thu(v){const l=dong(ban);if(!l.length||!S.ca)return;cuoi={so:S.so++,ban,luc:Date.now(),ca:S.ca.id,cach:v,mon:l,tong:tong(l)};S.bill.push(cuoi);delete S.don[ban];say(`Đã thu ${vnd(cuoi.tong)} của ${ban}.`)},
+in(){if(cuoi){phieu(cuoi);print()}},
+xoa(v){S.mon=S.mon.filter(m=>m.id!=v)},
+csv(){const q=s=>'"'+String(s).replace(/^([=+\-@])/,"'$1").replace(/"/g,'""')+'"',r=[['Ngày','Giờ','Loại','Nội dung','Cách trả','Số tiền']];for(const b of S.bill)if(day(b.luc).startsWith(thang))r.push([dm(day(b.luc)),gio(b.luc),'Thu',`Phiếu ${b.so}, ${b.ban}`,b.cach,b.tong]);for(const e of S.chi)if(day(e.luc).startsWith(thang))r.push([dm(day(e.luc)),gio(e.luc),'Chi',e.t,'Tiền mặt',e.tien]);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+r.map(x=>x.map(q).join(';')).join('\r\n')],{type:'text/csv'}));a.download='thu-chi-'+thang+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}};
+const F={mo(t,n){S.ca={id:Date.now(),t,dau:n,luc:Date.now()};tab='ban'},chi(t,n){S.chi.push({t,tien:n,luc:Date.now(),ca:S.ca.id})},
+ket(t,n){const mo=BAN.filter(b=>dong(b).length);if(mo.length){say('Chưa kết ca được: '+mo.join(', ')+' chưa thanh toán.');return}const c=caNay();S.caCu.push({...S.ca,...c,dem:n,xong:Date.now()});S.ca=null;cuoi=null;const l=n-c.phai;say(l?`Đã kết ca. ${l>0?'Dư':'Thiếu'} ${vnd(Math.abs(l))}.`:'Đã kết ca. Tiền khớp.')},
+mon(t,n){S.mon.push({id:Math.max(0,...S.mon.map(m=>m.id),...Object.values(S.don).flatMap(d=>Object.keys(d).map(Number)))+1,t,g:n})}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;say('');A[b.dataset.a](b.dataset.v);save();ve()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,n=num(f.elements.n.value),t=(f.elements.t?.value||'').trim();if(isNaN(n)){say('Số tiền chỉ gồm chữ số, ví dụ 120.000.');return}if(f.elements.t&&!t){say('Bạn chưa ghi tên.');return}say('');F[f.dataset.f](t,n);save();ve()});
+document.addEventListener('change',e=>{if(e.target.id==='thang'&&e.target.value){thang=e.target.value;ve()}});
+$('reset').onclick=()=>{if(confirm('Xóa hết phiếu, khoản chi và ca đã lưu trên máy này?')){S=fresh();cuoi=null;save();say('Đã xóa dữ liệu.');ve()}};
+ve();
+</script></body></html>

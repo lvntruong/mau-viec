@@ -20,7 +20,10 @@ export function check(html, doc) {
   if (dead.length) add('look', dead.length === 1 ? '1 link goes nowhere' : dead.length + ' links go nowhere', 'Give them a real address, or remove them. A few may be handled by code, so click each one.', dead.map(a => cut(a.textContent) || 'link without text'));
   const miss = all('a[href^="#"]').map(a => a.getAttribute('href').slice(1)).filter(h => h && h !== 'top' && !doc.getElementById(h) && !all('[name]').some(e => e.getAttribute('name') === h));
   if (miss.length) add('look', 'Some menu links point to a section that is missing', 'Clicking them does nothing.', miss.map(h => '#' + h));
-  const body = doc.body?.textContent || '', visible = (() => { const c = doc.body?.cloneNode(true); c?.querySelectorAll('script,style,template').forEach(e => e.remove()); return c?.textContent || body; })();
+  // Keep text from neighbouring blocks apart, so that words do not run together.
+  const parts = [], walk = n => { for (const c of n.childNodes) { if (c.nodeType === 3) parts.push(c.data); else if (c.nodeType === 1 && !/^(script|style|template)$/i.test(c.tagName)) { const block = !/^(a|b|i|em|strong|span|small|u|mark|code)$/i.test(c.tagName); if (block) parts.push('\n'); walk(c); if (block) parts.push('\n'); } } };
+  if (doc.body) walk(doc.body);
+  const visible = parts.join('');
   const fake = [...(visible.match(/\bYour (?:Company|Business)(?: Name)?\b/g) || []), ...(visible.match(/lorem ipsum|\[[^\]\n]{3,30}\]|\(?555\)?[ -]?\d{3}[ -]?\d{4}|\(\d{3}\) 555-\d{4}/gi) || []), ...(html.match(/[\w.+-]+@(?:example|yourdomain|yourcompany|email)\.com/gi) || [])];
   if (fake.length) add('look', 'There may be placeholder text left', 'Replace anything here that is not really yours.', fake.map(cut));
   if (!/width\s*=\s*device-width/i.test(doc.querySelector('meta[name=viewport]')?.getAttribute('content') || '')) add('fix', 'It is not set up for phones', 'Without one line in the page head, phones shrink the whole page. Ask Claude to add a viewport tag.');
